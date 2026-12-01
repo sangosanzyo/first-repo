@@ -1012,10 +1012,11 @@
 
       <div class="setting-group" id="cpu-speed-group">
         <div class="setting-label"><span>CPUのスピード</span></div>
-        <div class="seg-control seg-3" id="opt-speed">
+        <div class="seg-control seg-4" id="opt-speed">
           <button class="seg-btn" data-val="slow">ゆっくり</button>
           <button class="seg-btn active" data-val="normal">ふつう</button>
           <button class="seg-btn" data-val="fast">はやい</button>
+          <button class="seg-btn" data-val="fastest">最速</button>
         </div>
       </div>
 
@@ -1040,6 +1041,9 @@
       <div class="best-record-box">
         <span>ソロ完走ベストタイム</span>
         <span id="best-time-display" class="best-record-val">--:--</span>
+      </div>
+      <div style="text-align:center;margin-top:10px;font-size:11px;color:var(--text-sub);opacity:0.75;">
+        ver 1.1.0
       </div>
     </div>
   </div>
@@ -1974,10 +1978,11 @@
 
     function scheduleCpuLoop(cpuPlayer) {
       const speedRange = {
-        slow:   [4200, 6800],
-        normal: [2200, 4100],
-        fast:   [1150, 2250]
-      }[settings.cpuSpeed];
+        slow:    [4200, 6800],
+        normal:  [3200, 5400],
+        fast:    [2200, 4100],
+        fastest: [1150, 2250]
+      }[settings.cpuSpeed] || [3200, 5400];
 
       const scheduleNext = () => {
         if (state.phase !== 'playing' || cpuPlayer.finishedOrder) return;
