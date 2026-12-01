@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0b3d2e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="計算ゲーム" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <title>計算ゲーム</title>
+  <style>
+    :root {
+      --bg-felt-1: #0f4c3a;
+      --bg-felt-2: #082d22;
+      --panel-bg: rgba(7, 30, 23, 0.88);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --accent-gold: #f5b223;
+      --accent-gold-soft: rgba(245, 178, 35, 0.25);
+      --accent-green: #2ee59d;
+      --accent-red: #ff5c6c;
+      --text-main: #f4f7f5;
+      --text-sub: #a9c4b8;
+      --card-w: 60px;
+      --card-h: 84px;
+      --cell-w: 68px;
+      --cell-h: 92px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at 50% 35%, var(--bg-felt-1), var(--bg-felt-2));
+      color: var(--text-main);
+      touch-action: manipulation;
+    }
+
+    /* ---------- Common Overlays ---------- */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
+      background: radial-gradient(circle at 50% 25%, #125642, #07261d 80%);
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    .screen-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .card-panel {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(10, 36, 28, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 22px;
+      padding: 22px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    /* ---------- Passcode Lock Screen ---------- */
+    #lock-screen {
+      z-index: 200;
+    }
+    .lock-badge {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 12px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #f5b223, #d98212);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      box-shadow: 0 6px 20px rgba(245, 178, 35, 0.35);
+    }
+    .lock-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 800;
+      margin: 0 0 6px;
+    }
+    .lock-hint {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-sub);
+      margin: 0 0 16px;
+    }
+    .passcode-input-wrap {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .passcode-input {
+      flex: 1;
+      height: 46px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      background: rgba(0, 0, 0, 0.32);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.22em;
+      padding: 0 12px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .passcode-input:focus {
+      border-color: var(--accent-gold);
+    }
+    .passcode-error {
+      text-align: center;
+      font-size: 12px;
+      color: var(--accent-red);
+      min-height: 18px;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .key-btn {
+      height: 48px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .key-btn:active {
+      transform: scale(0.94);
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .key-btn.action-key {
+      font-size: 14px;
+      color: var(--text-sub);
+    }
+    .key-btn.submit-key {
+      background: linear-gradient(135deg, #f5b223, #e09114);
+      color: #161616;
+      border: none;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .shake {
+      animation: shakeX 0.34s ease;
+    }
+
+    /* ---------- Title Screen ---------- */
+    .title-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(46, 229, 157, 0.14);
+      color: var(--accent-green);
+      border: 1px solid rgba(46, 229, 157, 0.3);
+    }
+    .status-pill.offline {
+      background: rgba(245, 178, 35, 0.16);
+      color: var(--accent-gold);
+      border-color: rgba(245, 178, 35, 0.35);
+    }
+    .mini-icon-btn {
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 10px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .mini-icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .logo-area {
+      text-align: center;
+      margin: 6px 0 16px;
+    }
+    .logo-cards {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .mini-logo-card {
+      width: 34px;
+      height: 46px;
+      border-radius: 6px;
+      background: #fff;
+      color: #182230;
+      font-weight: 900;
+      font-size: 17px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+    .mini-logo-card.red { color: #d72b36; }
+    .mini-logo-op {
+      color: var(--accent-gold);
+      font-weight: 900;
+      font-size: 18px;
+    }
+    .logo-title {
+      font-size: 26px;
+      font-weight: 900;
+      margin: 0;
+      letter-spacing: 0.04em;
+    }
+    .logo-sub {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin: 4px 0 0;
+    }
+
+    .setting-group {
+      margin-bottom: 14px;
+    }
+    .setting-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .seg-control {
+      display: grid;
+      gap: 6px;
+    }
+    .seg-4 { grid-template-columns: repeat(4, 1fr); }
+    .seg-3 { grid-template-columns: repeat(3, 1fr); }
+    .seg-2 { grid-template-columns: repeat(2, 1fr); }
+
+    .seg-btn {
+      padding: 9px 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn.active {
+      background: var(--accent-gold);
+      color: #161616;
+      border-color: var(--accent-gold);
+      box-shadow: 0 4px 12px rgba(245, 178, 35, 0.3);
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #f7be38, #df8e11);
+      color: #151515;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(245, 178, 35, 0.35);
+      transition: transform 0.1s ease;
+    }
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .secondary-btn {
+      padding: 10px 8px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .secondary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .best-record-box {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.25);
+      font-size: 12px;
+      color: var(--text-sub);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .best-record-val {
+      color: var(--accent-gold);
+      font-weight: 800;
+    }
+
+    /* ---------- Main Game Layout ---------- */
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+    }
+
+    #top-bar {
+      flex: 0 0 auto;
+      padding: calc(6px + var(--safe-top)) 10px 6px;
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--panel-border);
+      z-index: 20;
+    }
+    .top-row-1 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .top-left, .top-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .hud-btn {
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .hud-btn:active { transform: scale(0.94); }
+    .hud-btn.active-on {
+      background: rgba(46, 229, 157, 0.2);
+      border-color: var(--accent-green);
+      color: var(--accent-green);
+    }
+    .hud-btn.active-off {
+      background: rgba(255, 92, 108, 0.18);
+      border-color: var(--accent-red);
+      color: #ff99a3;
+    }
+    .timer-pill {
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--accent-gold);
+      background: rgba(0, 0, 0, 0.35);
+      padding: 4px 9px;
+      border-radius: 8px;
+    }
+
+    .players-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .players-strip::-webkit-scrollbar { display: none; }
+    .player-chip {
+      flex: 1 1 0;
+      min-width: 74px;
+      padding: 4px 7px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .player-chip.is-me {
+      border-color: rgba(245, 178, 35, 0.55);
+      background: rgba(245, 178, 35, 0.12);
+    }
+    .player-chip.finished {
+      border-color: rgba(46, 229, 157, 0.5);
+      background: rgba(46, 229, 157, 0.15);
+      color: var(--accent-green);
+    }
+    .player-count {
+      font-size: 12px;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    /* ---------- Board Viewport ---------- */
+    #board-viewport {
+      position: relative;
+      flex: 1 1 auto;
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+    }
+    #board-viewport:active {
+      cursor: grabbing;
+    }
+
+    #board-world {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 0;
+      height: 0;
+      overflow: visible;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    .world-layer {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    /* Slots on board */
+    .board-slot {
+      position: absolute;
+      width: var(--card-w);
+      height: var(--card-h);
+      margin-left: calc(var(--card-w) / -2);
+      margin-top: calc(var(--card-h) / -2);
+      border-radius: 8px;
+      border: 2px dashed rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.03);
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .board-slot.valid-assist {
+      border: 2.5px dashed var(--accent-green);
+      background: rgba(46, 229, 157, 0.18);
+      box-shadow: 0 0 14px rgba(46, 229, 157, 0.45), inset 0 0 10px rgba(46, 229, 157, 0.25);
+      animation: slotPulse 1.3s infinite ease-in-out;
+    }
+    .board-slot.hint-slot {
+      border: 3px solid var(--accent-gold);
+      background: rgba(245, 178, 35, 0.28);
+      box-shadow: 0 0 20px rgba(245, 178, 35, 0.75);
+    }
+    @keyframes slotPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    /* Playing Cards on Board */
+    .board-card {
+      position: absolute;
+      width: var(--card-w);
+      height: var(--card-h);
+      margin-left: calc(var(--card-w) / -2);
+      margin-top: calc(var(--card-h) / -2);
+      perspective: 600px;
+    }
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .board-card.face-down .card-inner {
+      transform: rotateY(180deg);
+    }
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.38);
+    }
+    .card-front {
+      background: linear-gradient(160deg, #ffffff, #f3f5f7);
+      border: 1.5px solid #d7dde3;
+      color: #192434;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 4px 5px;
+    }
+    .card-front.red { color: #d62839; }
+    .card-back {
+      transform: rotateY(180deg);
+      background: repeating-linear-gradient(
+        45deg,
+        #1e4b8f,
+        #1e4b8f 5px,
+        #16396e 5px,
+        #16396e 10px
+      );
+      border: 2.5px solid #ffffff;
+    }
+
+    .card-corner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 16px;
+      line-height: 1;
+      font-weight: 900;
+    }
+    .card-rank {
+      font-size: 14px;
+      letter-spacing: -0.04em;
+    }
+    .card-suit-sm {
+      font-size: 11px;
+    }
+    .card-center-suit {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      opacity: 0.9;
+      pointer-events: none;
+    }
+    .card-num-badge {
+      align-self: flex-end;
+      font-size: 10px;
+      font-weight: 800;
+      opacity: 0.55;
+      line-height: 1;
+    }
+
+    .board-card.just-placed .card-front {
+      box-shadow: 0 0 0 2.5px var(--accent-gold), 0 6px 18px rgba(245, 178, 35, 0.5);
+    }
+    .board-card.cpu-placed .card-front {
+      box-shadow: 0 0 0 2.5px #4cc9f0, 0 6px 18px rgba(76, 201, 240, 0.5);
+    }
+    .board-card.used-source .card-front {
+      box-shadow: 0 0 0 2.5px var(--accent-green), 0 0 14px rgba(46, 229, 157, 0.6);
+    }
+    .board-card.pop-in {
+      animation: cardPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes cardPop {
+      0% { transform: scale(1.25); opacity: 0.5; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* FX Layer */
+    .fx-eq-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(12, 24, 20, 0.92);
+      border: 1.5px solid var(--accent-gold);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      animation: floatUpFade 1.55s ease forwards;
+      z-index: 30;
+    }
+    .fx-eq-badge.cpu {
+      border-color: #4cc9f0;
+      color: #d6f4ff;
+    }
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, -25%) scale(0.85); }
+      15% { opacity: 1; transform: translate(-50%, -65%) scale(1.03); }
+      75% { opacity: 1; transform: translate(-50%, -95%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -130%) scale(0.95); }
+    }
+
+    .fx-error-slot {
+      position: absolute;
+      width: var(--card-w);
+      height: var(--card-h);
+      margin-left: calc(var(--card-w) / -2);
+      margin-top: calc(var(--card-h) / -2);
+      border-radius: 8px;
+      border: 3px solid var(--accent-red);
+      background: rgba(255, 92, 108, 0.28);
+      animation: errorShakeFade 0.45s ease forwards;
+    }
+    @keyframes errorShakeFade {
+      0% { transform: translateX(0); opacity: 1; }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); opacity: 0.9; }
+      100% { transform: translateX(0); opacity: 0; }
+    }
+
+    /* Floating Board Controls & Toast */
+    .board-controls {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 15;
+    }
+    .cam-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(8, 30, 23, 0.85);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .cam-btn:active { transform: scale(0.92); }
+    .cam-btn.fit-btn { font-size: 11px; }
+
+    #toast {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(8, 26, 20, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 25;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ---------- Bottom Hand Dock ---------- */
+    #hand-dock {
+      flex: 0 0 auto;
+      background: var(--panel-bg);
+      border-top: 1px solid var(--panel-border);
+      padding: 6px 10px calc(8px + var(--safe-bottom));
+      z-index: 20;
+    }
+    .hand-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+    .hand-status-strong {
+      color: var(--accent-gold);
+      font-weight: 800;
+    }
+
+    #hand-scroll {
+      overflow-x: auto;
+      overflow-y: visible;
+      padding: 8px 4px 4px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    #hand-scroll::-webkit-scrollbar { display: none; }
+
+    #hand-grid {
+      display: grid;
+      grid-template-rows: repeat(2, auto);
+      grid-auto-flow: column;
+      gap: 7px 6px;
+      width: max-content;
+      margin: 0 auto;
+    }
+    #hand-grid.single-row {
+      grid-template-rows: auto;
+      justify-content: center;
+    }
+
+    .hand-card {
+      position: relative;
+      width: 50px;
+      height: 68px;
+      border-radius: 8px;
+      background: linear-gradient(160deg, #ffffff, #f2f4f7);
+      border: 1.5px solid #cfd7df;
+      color: #192434;
+      padding: 3px 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 3px 7px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .hand-card.red { color: #d62839; }
+    .hand-card.selected {
+      transform: translateY(-8px) scale(1.06);
+      border: 2.5px solid var(--accent-gold);
+      box-shadow: 0 8px 18px rgba(245, 178, 35, 0.55);
+      z-index: 5;
+    }
+    .hand-card.hint-card {
+      border: 2.5px solid var(--accent-green);
+      box-shadow: 0 0 14px rgba(46, 229, 157, 0.7);
+    }
+    .hand-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 900;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .hand-card-center {
+      text-align: center;
+      font-size: 20px;
+      line-height: 1;
+    }
+    .hand-card-val {
+      text-align: right;
+      font-size: 9px;
+      font-weight: 800;
+      opacity: 0.5;
+      line-height: 1;
+    }
+
+    /* ---------- Modals (Rules / Result / Install) ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+    .modal-backdrop.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .modal-title {
+      font-size: 19px;
+      font-weight: 900;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .rule-list {
+      margin: 0 0 14px;
+      padding-left: 18px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #e4eeea;
+    }
+    .rule-list li { margin-bottom: 5px; }
+
+    .diagram-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .diagram-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+    }
+    .diag-mark {
+      font-size: 18px;
+      font-weight: 900;
+      margin-bottom: 5px;
+    }
+    .diag-mark.ok { color: #38bdf8; }
+    .diag-mark.ng { color: var(--accent-red); }
+    .diag-row {
+      display: flex;
+      justify-content: center;
+      gap: 3px;
+    }
+    .diag-c {
+      width: 24px;
+      height: 34px;
+      border-radius: 4px;
+      background: #fff;
+      color: #182230;
+      font-size: 12px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .diag-c.red { color: #d62839; }
+    .diag-c.new-c {
+      border: 2px dashed #f5b223;
+      background: #fff8e6;
+    }
+    .diag-cap {
+      font-size: 10px;
+      color: var(--text-sub);
+      margin-top: 5px;
+    }
+
+    .ranking-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin: 12px 0 16px;
+    }
+    .ranking-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.07);
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .ranking-item.me {
+      border: 1.5px solid var(--accent-gold);
+      background: rgba(245, 178, 35, 0.14);
+    }
+
+    .install-steps {
+      font-size: 13px;
+      line-height: 1.65;
+      color: #e4eeea;
+      margin: 0 0 12px;
+    }
+    .install-card {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .install-card h4 {
+      margin: 0 0 5px;
+      font-size: 13px;
+      color: var(--accent-gold);
+    }
+    .install-card p {
+      margin: 0;
+      font-size: 12px;
+      color: #dce8e2;
+      line-height: 1.55;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================
+       1. 仲間内用 簡易パスコードロック画面
+  ========================================================== -->
+  <div id="lock-screen" class="screen-overlay hidden">
+    <div id="lock-panel" class="card-panel">
+      <div class="lock-badge">🔐</div>
+      <h1 class="lock-title">計算ゲーム</h1>
+      <p id="lock-hint-text" class="lock-hint">仲間内のパスコードを入力してください</p>
+      <div class="passcode-input-wrap">
+        <input id="passcode-input" class="passcode-input" type="password" inputmode="text" autocomplete="off" placeholder="••••" aria-label="パスコード" />
+      </div>
+      <div id="passcode-error" class="passcode-error"></div>
+      <div id="keypad" class="keypad">
+        <button class="key-btn" data-key="1">1</button>
+        <button class="key-btn" data-key="2">2</button>
+        <button class="key-btn" data-key="3">3</button>
+        <button class="key-btn" data-key="4">4</button>
+        <button class="key-btn" data-key="5">5</button>
+        <button class="key-btn" data-key="6">6</button>
+        <button class="key-btn" data-key="7">7</button>
+        <button class="key-btn" data-key="8">8</button>
+        <button class="key-btn" data-key="9">9</button>
+        <button class="key-btn action-key" data-key="BACK">⌫ 消す</button>
+        <button class="key-btn" data-key="0">0</button>
+        <button class="key-btn submit-key" data-key="ENTER">解除</button>
+      </div>
+      <button id="btn-unlock-submit" class="primary-btn" style="padding:11px;font-size:15px;">パスコードで入る</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       2. タイトル・設定画面
+  ========================================================== -->
+  <div id="title-screen" class="screen-overlay">
+    <div class="card-panel">
+      <div class="title-top-row">
+        <span id="net-status-pill" class="status-pill">● オフライン対応済</span>
+        <div style="display:flex;gap:6px;">
+          <button id="btn-relock" class="mini-icon-btn" title="ロック画面に戻る">🔒 ロック</button>
+        </div>
+      </div>
+
+      <div class="logo-area">
+        <div class="logo-cards">
+          <div class="mini-logo-card red">5<span style="font-size:11px;">♥</span></div>
+          <span class="mini-logo-op">−</span>
+          <div class="mini-logo-card">2<span style="font-size:11px;">♠</span></div>
+          <span class="mini-logo-op">=</span>
+          <div class="mini-logo-card red">3<span style="font-size:11px;">♦</span></div>
+        </div>
+        <h1 class="logo-title">計算ゲーム</h1>
+        <p class="logo-sub">隣接2枚の四則演算で延長線上にスピード配置</p>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>プレイ人数（残48枚を均等配布）</span>
+        </div>
+        <div class="seg-control seg-4" id="opt-players">
+          <button class="seg-btn" data-val="1">ソロ<br><small>48枚</small></button>
+          <button class="seg-btn active" data-val="2">2人<br><small>各24枚</small></button>
+          <button class="seg-btn" data-val="3">3人<br><small>各16枚</small></button>
+          <button class="seg-btn" data-val="4">4人<br><small>各12枚</small></button>
+        </div>
+      </div>
+
+      <div class="setting-group" id="cpu-speed-group">
+        <div class="setting-label"><span>CPUのスピード</span></div>
+        <div class="seg-control seg-3" id="opt-speed">
+          <button class="seg-btn" data-val="slow">ゆっくり</button>
+          <button class="seg-btn active" data-val="normal">ふつう</button>
+          <button class="seg-btn" data-val="fast">はやい</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-label">
+          <span>配置アシスト</span>
+          <span style="font-size:11px;font-weight:500;">プレイ中も切替OK</span>
+        </div>
+        <div class="seg-control seg-2" id="opt-assist">
+          <button class="seg-btn active" data-val="on">アシスト ON</button>
+          <button class="seg-btn" data-val="off">ガチ（OFF）</button>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="primary-btn">ゲームスタート</button>
+
+      <div class="secondary-row">
+        <button id="btn-open-rules" class="secondary-btn">📖 ルールを見る</button>
+        <button id="btn-open-install" class="secondary-btn">📲 ホーム画面に追加</button>
+      </div>
+
+      <div class="best-record-box">
+        <span>ソロ完走ベストタイム</span>
+        <span id="best-time-display" class="best-record-val">--:--</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       3. メインゲーム画面
+  ========================================================== -->
+  <div id="app">
+    <header id="top-bar">
+      <div class="top-row-1">
+        <div class="top-left">
+          <button id="btn-menu" class="hud-btn">🏠</button>
+          <button id="btn-toggle-assist" class="hud-btn active-on">アシスト ON</button>
+          <button id="btn-hint" class="hud-btn">💡</button>
+        </div>
+        <div class="top-right">
+          <span id="timer-display" class="timer-pill">00:00</span>
+          <button id="btn-sound" class="hud-btn" aria-label="効果音切替">🔊</button>
+          <button id="btn-rules-ingame" class="hud-btn" aria-label="ルール">？</button>
+        </div>
+      </div>
+      <div id="players-strip" class="players-strip"></div>
+    </header>
+
+    <main id="board-viewport">
+      <div id="toast"></div>
+      <div id="board-world">
+        <div id="layer-slots" class="world-layer"></div>
+        <div id="layer-cards" class="world-layer"></div>
+        <div id="layer-fx" class="world-layer"></div>
+      </div>
+      <div class="board-controls">
+        <button id="btn-zoom-in" class="cam-btn" aria-label="拡大">＋</button>
+        <button id="btn-zoom-out" class="cam-btn" aria-label="縮小">−</button>
+        <button id="btn-zoom-fit" class="cam-btn fit-btn" aria-label="全体表示">全体</button>
+      </div>
+    </main>
+
+    <footer id="hand-dock">
+      <div class="hand-header">
+        <span id="hand-guide-text">手札を選んで、置きたいマスをタップ</span>
+        <span id="hand-count-badge" class="hand-status-strong">残り 0枚</span>
+      </div>
+      <div id="hand-scroll">
+        <div id="hand-grid"></div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =========================================================
+       4. ルール説明モーダル
+  ========================================================== -->
+  <div id="rules-modal" class="modal-backdrop hidden">
+    <div class="card-panel">
+      <div class="modal-title">
+        <span>📖 計算ゲームのルール</span>
+        <button id="btn-close-rules" class="mini-icon-btn">✕</button>
+      </div>
+      <ul class="rule-list">
+        <li>ジョーカーを除く<b>52枚</b>を使用します（<b>A=1, J=11, Q=12, K=13</b>）。</li>
+        <li>場札として中央に<b>2×2の4枚</b>を裏向きで置き、残り48枚を均等に配って同時にめくります。</li>
+        <li>場札の<b>縦・横・斜め</b>に隣接する2枚で四則演算（＋ − × ÷）した結果と同じ数字の手札を、その<b>延長線上の空きマス</b>に置けます。</li>
+        <li>延長線上の<b>どちら側でもOK</b>ですが、<b>2枚の間に置くことはできません</b>。</li>
+        <li>早く手札をなくした人から順に勝ち抜けです。</li>
+      </ul>
+
+      <div style="font-size:12px;color:var(--text-sub);margin-bottom:4px;font-weight:700;">
+        例：場札の「5」と「2」から 5 − 2 = 3 を置くとき
+      </div>
+      <div class="diagram-grid">
+        <div class="diagram-box">
+          <div class="diag-mark ok">○</div>
+          <div class="diag-row">
+            <div class="diag-c red">5</div>
+            <div class="diag-c">2</div>
+            <div class="diag-c red new-c">3</div>
+          </div>
+          <div class="diag-cap">右の延長線</div>
+        </div>
+        <div class="diagram-box">
+          <div class="diag-mark ok">○</div>
+          <div class="diag-row">
+            <div class="diag-c red new-c">3</div>
+            <div class="diag-c red">5</div>
+            <div class="diag-c">2</div>
+          </div>
+          <div class="diag-cap">左の延長線</div>
+        </div>
+        <div class="diagram-box">
+          <div class="diag-mark ng">×</div>
+          <div class="diag-row">
+            <div class="diag-c">2</div>
+            <div class="diag-c red new-c">3</div>
+            <div class="diag-c red">5</div>
+          </div>
+          <div class="diag-cap">間は置けない</div>
+        </div>
+      </div>
+
+      <button id="btn-close-rules-bottom" class="primary-btn" style="padding:11px;font-size:15px;">閉じる</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       5. 結果モーダル
+  ========================================================== -->
+  <div id="result-modal" class="modal-backdrop hidden">
+    <div class="card-panel">
+      <div class="modal-title">
+        <span id="result-title">🎉 ゲーム終了！</span>
+      </div>
+      <p id="result-subtitle" style="font-size:13px;color:var(--text-sub);margin:0 0 10px;"></p>
+      <div id="ranking-list" class="ranking-list"></div>
+      <div class="secondary-row" style="margin-top:0;">
+        <button id="btn-result-menu" class="secondary-btn">タイトルへ</button>
+        <button id="btn-result-replay" class="primary-btn" style="padding:11px;font-size:14px;">もう一回！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       6. ホーム画面追加＆オフライン案内モーダル
+  ========================================================== -->
+  <div id="install-modal" class="modal-backdrop hidden">
+    <div class="card-panel">
+      <div class="modal-title">
+        <span>📲 ホーム画面に追加（オフライン対応）</span>
+        <button id="btn-close-install" class="mini-icon-btn">✕</button>
+      </div>
+      <p class="install-steps">
+        一度URLを開いてホーム画面に追加すると、アプリのように全画面で起動でき、<b>機内モードや圏外でも遊べます</b>。
+      </p>
+
+      <button id="btn-pwa-direct-install" class="primary-btn" style="display:none;margin-bottom:12px;padding:12px;font-size:15px;">
+        今すぐアプリとしてインストール
+      </button>
+
+      <div class="install-card">
+        <h4>iPhone（Safari）の場合</h4>
+        <p>1. Safariでこのページを開く<br>2. 画面下の共有ボタン（□に↑）をタップ<br>3.「ホーム画面に追加」→「追加」をタップ</p>
+      </div>
+      <div class="install-card">
+        <h4>Android（Chrome）の場合</h4>
+        <p>1. Chromeでこのページを開く<br>2. 右上のメニュー（︙）をタップ<br>3.「ホーム画面に追加」または「アプリをインストール」をタップ</p>
+      </div>
+
+      <button id="btn-close-install-bottom" class="secondary-btn" style="width:100%;">閉じる</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ★ 仲間内配布用の設定（ここを書き換えるだけでパスコード変更・無効化可能）
+    // =========================================================================
+    const APP_CONFIG = {
+      // パスコード（数字でも英単語でもOK。空文字 "" にするとロック画面を無効化）
+      PASSCODE: "2026",
+      // ロック画面に表示するヒント文
+      PASSCODE_HINT: "仲間内のパスコードを入力してください",
+      // 一度解除したら端末に記憶するか（true: 次回から自動解除 / false: 毎回入力）
+      REMEMBER_UNLOCK: true,
+      // 記憶用キー（パスコードを変更した際、ここを v2 などに変えると全員再入力になる）
+      UNLOCK_STORAGE_KEY: "keisan_game_unlock_v1"
+    };
+
+    // =========================================================================
+    // 1. PWA Service Worker 登録 & オンライン状態監視
+    // =========================================================================
+    let deferredInstallPrompt = null;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btn-pwa-direct-install');
+      if (btn) btn.style.display = 'block';
+    });
+
+    function updateNetBadge() {
+      const pill = document.getElementById('net-status-pill');
+      if (!pill) return;
+      if (navigator.onLine) {
+        pill.textContent = '● オフライン対応済';
+        pill.classList.remove('offline');
+      } else {
+        pill.textContent = '✈ オフライン動作中';
+        pill.classList.add('offline');
+      }
+    }
+    window.addEventListener('online', updateNetBadge);
+    window.addEventListener('offline', updateNetBadge);
+    updateNetBadge();
+
+    // =========================================================================
+    // 2. パスコードロック制御
+    // =========================================================================
+    const lockScreen = document.getElementById('lock-screen');
+    const lockPanel = document.getElementById('lock-panel');
+    const passcodeInput = document.getElementById('passcode-input');
+    const passcodeError = document.getElementById('passcode-error');
+    const btnRelock = document.getElementById('btn-relock');
+
+    function initPasscodeGate() {
+      document.getElementById('lock-hint-text').textContent = APP_CONFIG.PASSCODE_HINT;
+
+      if (!APP_CONFIG.PASSCODE) {
+        lockScreen.classList.add('hidden');
+        btnRelock.style.display = 'none';
+        return;
+      }
+
+      // 数字のみのパスコードでない場合はテンキーを隠してキーボード入力に最適化
+      const isDigitsOnly = /^\d+$/.test(APP_CONFIG.PASSCODE);
+      document.getElementById('keypad').style.display = isDigitsOnly ? 'grid' : 'none';
+      if (isDigitsOnly) {
+        passcodeInput.setAttribute('inputmode', 'numeric');
+      }
+
+      const unlocked = APP_CONFIG.REMEMBER_UNLOCK &&
+        localStorage.getItem(APP_CONFIG.UNLOCK_STORAGE_KEY) === '1';
+
+      if (unlocked) {
+        lockScreen.classList.add('hidden');
+      } else {
+        lockScreen.classList.remove('hidden');
+      }
+    }
+
+    function tryUnlock() {
+      const entered = passcodeInput.value.trim();
+      if (entered === APP_CONFIG.PASSCODE) {
+        if (APP_CONFIG.REMEMBER_UNLOCK) {
+          localStorage.setItem(APP_CONFIG.UNLOCK_STORAGE_KEY, '1');
+        }
+        passcodeError.textContent = '';
+        passcodeInput.value = '';
+        lockScreen.classList.add('hidden');
+        SoundFX.play('place');
+      } else {
+        passcodeError.textContent = 'パスコードが違います';
+        lockPanel.classList.remove('shake');
+        void lockPanel.offsetWidth;
+        lockPanel.classList.add('shake');
+        SoundFX.play('error');
+        passcodeInput.value = '';
+      }
+    }
+
+    document.getElementById('keypad').addEventListener('click', (e) => {
+      const btn = e.target.closest('.key-btn');
+      if (!btn) return;
+      const key = btn.dataset.key;
+      passcodeError.textContent = '';
+      if (key === 'BACK') {
+        passcodeInput.value = passcodeInput.value.slice(0, -1);
+      } else if (key === 'ENTER') {
+        tryUnlock();
+      } else {
+        if (passcodeInput.value.length < 16) {
+          passcodeInput.value += key;
+          SoundFX.play('select');
+          if (/^\d+$/.test(APP_CONFIG.PASSCODE) && passcodeInput.value.length === APP_CONFIG.PASSCODE.length) {
+            setTimeout(tryUnlock, 120);
+          }
+        }
+      }
+    });
+
+    document.getElementById('btn-unlock-submit').addEventListener('click', tryUnlock);
+    passcodeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') tryUnlock();
+    });
+    btnRelock.addEventListener('click', () => {
+      localStorage.removeItem(APP_CONFIG.UNLOCK_STORAGE_KEY);
+      passcodeInput.value = '';
+      passcodeError.textContent = '';
+      lockScreen.classList.remove('hidden');
+    });
+
+    // =========================================================================
+    // 3. Web Audio 効果音（完全オフライン）
+    // =========================================================================
+    const SoundFX = {
+      ctx: null,
+      enabled: true,
+      ensure() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          this.ctx = new AC();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+      tone(freq, dur, type = 'sine', vol = 0.12, delay = 0) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      },
+      play(kind) {
+        if (!this.enabled) return;
+        switch (kind) {
+          case 'select':
+            this.tone(540, 0.06, 'triangle', 0.08);
+            break;
+          case 'flip':
+            this.tone(360, 0.07, 'sine', 0.08, 0);
+            this.tone(520, 0.09, 'sine', 0.09, 0.05);
+            break;
+          case 'place':
+            this.tone(523.25, 0.09, 'triangle', 0.13, 0);
+            this.tone(783.99, 0.14, 'triangle', 0.13, 0.06);
+            break;
+          case 'cpu':
+            this.tone(440, 0.07, 'sine', 0.08, 0);
+            this.tone(392, 0.09, 'sine', 0.07, 0.06);
+            break;
+          case 'error':
+            this.tone(185, 0.13, 'sawtooth', 0.08, 0);
+            this.tone(150, 0.16, 'sawtooth', 0.08, 0.08);
+            break;
+          case 'hint':
+            this.tone(660, 0.09, 'sine', 0.1, 0);
+            this.tone(880, 0.15, 'sine', 0.1, 0.07);
+            break;
+          case 'win':
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+              this.tone(f, 0.22, 'triangle', 0.14, i * 0.09);
+            });
+            break;
+        }
+      }
+    };
+
+    // =========================================================================
+    // 4. ルール判定コア（唯一の真実：一元化純粋関数）
+    // =========================================================================
+    const SUITS = [
+      { sym: '♠', red: false, order: 0 },
+      { sym: '♥', red: true,  order: 1 },
+      { sym: '♦', red: true,  order: 2 },
+      { sym: '♣', red: false, order: 3 }
+    ];
+    const RANKS = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
+    const DIRS = [
+      [-1, -1], [0, -1], [1, -1],
+      [-1,  0],          [1,  0],
+      [-1,  1], [0,  1], [1,  1]
+    ];
+
+    function coordKey(x, y) {
+      return `${x},${y}`;
+    }
+
+    function rankLabel(val) {
+      return RANKS[val] || String(val);
+    }
+
+    /**
+     * 指定空きマス (x, y) に値 targetVal のカードを置けるか厳密に判定し、
+     * 成立する全数式と参照元2枚の座標を返す（唯一の判定関数）。
+     * ルール：縦・横・斜めのいずれかに隣接する2枚の延長線上（間は不可）。
+     */
+    function findValidEquations(boardMap, x, y, targetVal) {
+      if (boardMap.has(coordKey(x, y))) return [];
+      const results = [];
+
+      for (const [dx, dy] of DIRS) {
+        const c1 = boardMap.get(coordKey(x + dx, y + dy));
+        if (!c1) continue;
+        const c2 = boardMap.get(coordKey(x + 2 * dx, y + 2 * dy));
+        if (!c2) continue;
+
+        const a = c1.val;
+        const b = c2.val;
+        const p1 = { x: x + dx, y: y + dy };
+        const p2 = { x: x + 2 * dx, y: y + 2 * dy };
+
+        if (a + b === targetVal) {
+          results.push({ eq: `${a} + ${b} = ${targetVal}`, p1, p2 });
+        } else if (a - b === targetVal) {
+          results.push({ eq: `${a} − ${b} = ${targetVal}`, p1, p2 });
+        } else if (b - a === targetVal) {
+          results.push({ eq: `${b} − ${a} = ${targetVal}`, p1, p2 });
+        } else if (a * b === targetVal) {
+          results.push({ eq: `${a} × ${b} = ${targetVal}`, p1, p2 });
+        } else if (b !== 0 && a % b === 0 && a / b === targetVal) {
+          results.push({ eq: `${a} ÷ ${b} = ${targetVal}`, p1, p2 });
+        } else if (a !== 0 && b % a === 0 && b / a === targetVal) {
+          results.push({ eq: `${b} ÷ ${a} = ${targetVal}`, p1, p2 });
+        }
+      }
+      return results;
+    }
+
+    /**
+     * 盤面上のすべての「隣接する2枚の延長線上にある空きマス」を列挙
+     */
+    function getExtensionEmptyCoords(boardMap) {
+      const seen = new Set();
+      const coords = [];
+      for (const card of boardMap.values()) {
+        for (const [dx, dy] of DIRS) {
+          if (boardMap.has(coordKey(card.x + dx, card.y + dy))) {
+            const ex = card.x - dx;
+            const ey = card.y - dy;
+            const k = coordKey(ex, ey);
+            if (!boardMap.has(k) && !seen.has(k)) {
+              seen.add(k);
+              coords.push({ x: ex, y: ey });
+            }
+          }
+        }
+      }
+      return coords;
+    }
+
+    function createShuffledDeck() {
+      const deck = [];
+      let id = 1;
+      for (const s of SUITS) {
+        for (let val = 1; val <= 13; val++) {
+          deck.push({ id: id++, val, suit: s.sym, red: s.red, suitOrder: s.order });
+        }
+      }
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function sortHand(hand) {
+      hand.sort((a, b) => (a.val - b.val) || (a.suitOrder - b.suitOrder));
+    }
+
+    // =========================================================================
+    // 5. ゲーム状態管理
+    // =========================================================================
+    const CELL_W = 68;
+    const CELL_H = 92;
+    const BEST_TIME_KEY = 'keisan_game_solo_best_ms_v1';
+
+    const settings = {
+      playerCount: 2,
+      cpuSpeed: 'normal',
+      assist: true
+    };
+
+    const state = {
+      phase: 'idle', // 'idle' | 'dealing' | 'playing' | 'ended'
+      board: new Map(), // key "x,y" -> { ...card, x, y, owner, faceDown }
+      players: [], // { id, name, isHuman, hand: [], finishedOrder: null, finishTime: null }
+      selectedCardId: null,
+      hint: null, // { cardId, x, y }
+      rankings: [],
+      startTime: 0,
+      elapsedMs: 0,
+      timerHandle: null,
+      cpuTimers: [],
+      lastPlacedKey: null,
+      lastPlacedByCpu: false,
+      usedSourceKeys: new Set()
+    };
+
+    // カメラ状態（ワールド中心原点）
+    const camera = {
+      x: 0,
+      y: 0,
+      scale: 1,
+      minScale: 0.42,
+      maxScale: 1.85
+    };
+
+    // DOM参照
+    const boardViewport = document.getElementById('board-viewport');
+    const boardWorld = document.getElementById('board-world');
+    const layerSlots = document.getElementById('layer-slots');
+    const layerCards = document.getElementById('layer-cards');
+    const layerFx = document.getElementById('layer-fx');
+    const handGrid = document.getElementById('hand-grid');
+    const playersStrip = document.getElementById('players-strip');
+    const timerDisplay = document.getElementById('timer-display');
+    const handGuideText = document.getElementById('hand-guide-text');
+    const handCountBadge = document.getElementById('hand-count-badge');
+    const toastEl = document.getElementById('toast');
+
+    let toastTimer = null;
+    function showToast(msg, duration = 1800) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
+    }
+
+    function formatTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateBestTimeDisplay() {
+      const raw = localStorage.getItem(BEST_TIME_KEY);
+      const el = document.getElementById('best-time-display');
+      if (raw && !isNaN(Number(raw))) {
+        el.textContent = formatTime(Number(raw));
+      } else {
+        el.textContent = '--:--';
+      }
+    }
+
+    function applyCamera() {
+      boardWorld.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
+    }
+
+    function fitBoardToViewport() {
+      const coords = [];
+      for (const c of state.board.values()) coords.push({ x: c.x, y: c.y });
+      for (const s of getExtensionEmptyCoords(state.board)) coords.push(s);
+      if (coords.length === 0) return;
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of coords) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+
+      const rect = boardViewport.getBoundingClientRect();
+      const spanW = (maxX - minX + 1.35) * CELL_W;
+      const spanH = (maxY - minY + 1.35) * CELL_H;
+      const fitScale = Math.min(rect.width / spanW, rect.height / spanH, 1.15);
+      camera.scale = Math.max(camera.minScale, Math.min(camera.maxScale, fitScale));
+
+      const centerWX = ((minX + maxX) / 2) * CELL_W;
+      const centerWY = ((minY + maxY) / 2) * CELL_H;
+      camera.x = -centerWX * camera.scale;
+      camera.y = -centerWY * camera.scale;
+      applyCamera();
+    }
+
+    function focusOnGrid(gx, gy) {
+      camera.x = -gx * CELL_W * camera.scale;
+      camera.y = -gy * CELL_H * camera.scale;
+      applyCamera();
+    }
+
+    // =========================================================================
+    // 6. レンダリング（レイヤー分離）
+    // =========================================================================
+    function renderAll() {
+      renderPlayersBar();
+      renderBoardCards();
+      renderBoardSlots();
+      renderHand();
+    }
+
+    function renderPlayersBar() {
+      playersStrip.innerHTML = '';
+      for (const p of state.players) {
+        const chip = document.createElement('div');
+        chip.className = 'player-chip' + (p.isHuman ? ' is-me' : '') + (p.finishedOrder ? ' finished' : '');
+        const statusTxt = p.finishedOrder ? `👑${p.finishedOrder}位` : `${p.hand.length}枚`;
+        chip.innerHTML = `<span>${p.name}</span><span class="player-count">${statusTxt}</span>`;
+        playersStrip.appendChild(chip);
+      }
+    }
+
+    function renderBoardCards() {
+      layerCards.innerHTML = '';
+      for (const [k, c] of state.board.entries()) {
+        const el = document.createElement('div');
+        el.className = 'board-card';
+        if (c.faceDown) el.classList.add('face-down');
+        if (k === state.lastPlacedKey) {
+          el.classList.add(state.lastPlacedByCpu ? 'cpu-placed' : 'just-placed');
+          el.classList.add('pop-in');
+        }
+        if (state.usedSourceKeys.has(k)) {
+          el.classList.add('used-source');
+        }
+        el.style.left = `${c.x * CELL_W}px`;
+        el.style.top = `${c.y * CELL_H}px`;
+
+        const rLbl = rankLabel(c.val);
+        const valHint = (c.val === 1 || c.val >= 11) ? String(c.val) : '';
+        el.innerHTML = `
+          <div class="card-inner">
+            <div class="card-face card-front ${c.red ? 'red' : ''}">
+              <div class="card-corner">
+                <span class="card-rank">${rLbl}</span>
+                <span class="card-suit-sm">${c.suit}</span>
+              </div>
+              <div class="card-center-suit">${c.suit}</div>
+              <div class="card-num-badge">${valHint}</div>
+            </div>
+            <div class="card-face card-back"></div>
+          </div>
+        `;
+        layerCards.appendChild(el);
+      }
+    }
+
+    function renderBoardSlots() {
+      layerSlots.innerHTML = '';
+      if (state.phase !== 'playing') return;
+
+      const me = state.players[0];
+      const selectedCard = me ? me.hand.find((c) => c.id === state.selectedCardId) : null;
+      const extCoords = getExtensionEmptyCoords(state.board);
+
+      for (const pos of extCoords) {
+        const isHint = state.hint && state.hint.x === pos.x && state.hint.y === pos.y;
+        let isValidAssist = false;
+        if (settings.assist && selectedCard) {
+          isValidAssist = findValidEquations(state.board, pos.x, pos.y, selectedCard.val).length > 0;
+        }
+
+        // アシストON＆カード選択中：置けるマスだけ強調（それ以外の延長線は薄く表示）
+        // アシストOFF（ガチ）：全延長線空きマスをフラットに点線表示（ヒント表示時のみ光る）
+        const slot = document.createElement('div');
+        slot.className = 'board-slot';
+        if (isValidAssist) slot.classList.add('valid-assist');
+        if (isHint) slot.classList.add('hint-slot');
+        slot.style.left = `${pos.x * CELL_W}px`;
+        slot.style.top = `${pos.y * CELL_H}px`;
+        layerSlots.appendChild(slot);
+      }
+    }
+
+    function renderHand() {
+      const me = state.players[0];
+      handGrid.innerHTML = '';
+      if (!me) return;
+
+      handCountBadge.textContent = `残り ${me.hand.length}枚`;
+      handGrid.classList.toggle('single-row', me.hand.length <= 7);
+
+      const selectedCard = me.hand.find((c) => c.id === state.selectedCardId);
+      if (selectedCard) {
+        handGuideText.textContent = `選択中: ${selectedCard.suit}${rankLabel(selectedCard.val)}（値=${selectedCard.val}）→ 盤面をタップ`;
+      } else {
+        handGuideText.textContent = settings.assist
+          ? '手札を選ぶと置けるマスが光ります'
+          : 'ガチモード：手札を選び延長線上のマスをタップ';
+      }
+
+      for (const c of me.hand) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'hand-card' + (c.red ? ' red' : '');
+        if (c.id === state.selectedCardId) el.classList.add('selected');
+        if (state.hint && state.hint.cardId === c.id) el.classList.add('hint-card');
+
+        const rLbl = rankLabel(c.val);
+        const valHint = (c.val === 1 || c.val >= 11) ? `=${c.val}` : '';
+        el.innerHTML = `
+          <div class="hand-card-top">
+            <span>${rLbl}</span>
+            <span>${c.suit}</span>
+          </div>
+          <div class="hand-card-center">${c.suit}</div>
+          <div class="hand-card-val">${valHint}</div>
+        `;
+        el.addEventListener('click', () => onSelectHandCard(c.id));
+        handGrid.appendChild(el);
+      }
+    }
+
+    function spawnEquationFX(gx, gy, text, isCpu = false) {
+      const badge = document.createElement('div');
+      badge.className = 'fx-eq-badge' + (isCpu ? ' cpu' : '');
+      badge.textContent = text;
+      badge.style.left = `${gx * CELL_W}px`;
+      badge.style.top = `${gy * CELL_H}px`;
+      layerFx.appendChild(badge);
+      setTimeout(() => badge.remove(), 1600);
+    }
+
+    function spawnErrorFX(gx, gy) {
+      const err = document.createElement('div');
+      err.className = 'fx-error-slot';
+      err.style.left = `${gx * CELL_W}px`;
+      err.style.top = `${gy * CELL_H}px`;
+      layerFx.appendChild(err);
+      setTimeout(() => err.remove(), 480);
+    }
+
+    // =========================================================================
+    // 7. プレイヤー操作 & 座標逆算ヒットテスト（DOMクリック非依存）
+    // =========================================================================
+    function onSelectHandCard(cardId) {
+      if (state.phase !== 'playing') return;
+      state.hint = null;
+      if (state.selectedCardId === cardId) {
+        state.selectedCardId = null;
+      } else {
+        state.selectedCardId = cardId;
+        SoundFX.play('select');
+      }
+      renderHand();
+      renderBoardSlots();
+    }
+
+    function handleBoardTap(clientX, clientY) {
+      if (state.phase !== 'playing') return;
+      const me = state.players[0];
+      if (!me || me.finishedOrder) return;
+
+      // 画面座標 → ワールド座標 → 整数グリッド座標を直接逆算
+      const rect = boardViewport.getBoundingClientRect();
+      const wx = (clientX - (rect.left + rect.width / 2) - camera.x) / camera.scale;
+      const wy = (clientY - (rect.top + rect.height / 2) - camera.y) / camera.scale;
+      const gx = Math.round(wx / CELL_W);
+      const gy = Math.round(wy / CELL_H);
+
+      if (!state.selectedCardId) {
+        if (!state.board.has(coordKey(gx, gy))) {
+          showToast('先に下の手札をタップして選んでね');
+        }
+        return;
+      }
+
+      const cardIdx = me.hand.findIndex((c) => c.id === state.selectedCardId);
+      if (cardIdx === -1) {
+        state.selectedCardId = null;
+        renderHand();
+        return;
+      }
+      const card = me.hand[cardIdx];
+
+      // 既にカードがあるマスなら何もしない
+      if (state.board.has(coordKey(gx, gy))) {
+        return;
+      }
+
+      // 唯一の判定関数で厳密チェック
+      const validEqs = findValidEquations(state.board, gx, gy, card.val);
+      if (validEqs.length > 0) {
+        placeCard(me, cardIdx, gx, gy, validEqs[0]);
+      } else {
+        SoundFX.play('error');
+        spawnErrorFX(gx, gy);
+        showToast('延長線上の隣接2枚で計算できません');
+      }
+    }
+
+    function placeCard(player, handIndex, gx, gy, eqInfo) {
+      const [card] = player.hand.splice(handIndex, 1);
+      const key = coordKey(gx, gy);
+      state.board.set(key, {
+        ...card,
+        x: gx,
+        y: gy,
+        owner: player.id,
+        faceDown: false
+      });
+
+      state.lastPlacedKey = key;
+      state.lastPlacedByCpu = !player.isHuman;
+      state.usedSourceKeys = new Set([
+        coordKey(eqInfo.p1.x, eqInfo.p1.y),
+        coordKey(eqInfo.p2.x, eqInfo.p2.y)
+      ]);
+      state.hint = null;
+
+      if (player.isHuman) {
+        state.selectedCardId = null;
+        SoundFX.play('place');
+        spawnEquationFX(gx, gy, eqInfo.eq, false);
+      } else {
+        SoundFX.play('cpu');
+        spawnEquationFX(gx, gy, `${player.name}: ${eqInfo.eq}`, true);
+      }
+
+      // 上がり判定
+      if (player.hand.length === 0 && !player.finishedOrder) {
+        player.finishedOrder = state.rankings.length + 1;
+        player.finishTime = Date.now() - state.startTime;
+        state.rankings.push(player);
+        if (player.isHuman) {
+          showToast(`🎉 ${player.finishedOrder}位で上がり！`, 2400);
+        } else {
+          showToast(`${player.name} が ${player.finishedOrder}位で抜けました`, 1800);
+        }
+      }
+
+      renderAll();
+
+      // 終了判定（自分が上がった / 残り1人以下 / 全員手詰まり）
+      checkGameEnd();
+    }
+
+    // =========================================================================
+    // 8. パン＆ピンチズーム（Pointer Events一元管理）
+    // =========================================================================
+    const activePointers = new Map();
+    let gestureMoved = false;
+    let gestureWasPinch = false;
+    let downPos = null;
+    let lastPanPos = null;
+    let lastPinchDist = 0;
+    let lastPinchMid = null;
+
+    boardViewport.addEventListener('pointerdown', (e) => {
+      boardViewport.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1) {
+        gestureMoved = false;
+        gestureWasPinch = false;
+        downPos = { x: e.clientX, y: e.clientY };
+        lastPanPos = { x: e.clientX, y: e.clientY };
+      } else if (activePointers.size === 2) {
+        gestureWasPinch = true;
+        const pts = Array.from(activePointers.values());
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        lastPinchMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      }
+    });
+
+    boardViewport.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1 && !gestureWasPinch && lastPanPos) {
+        const dx = e.clientX - lastPanPos.x;
+        const dy = e.clientY - lastPanPos.y;
+        const totalDist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        if (totalDist > 12) gestureMoved = true;
+
+        if (gestureMoved) {
+          camera.x += dx;
+          camera.y += dy;
+          applyCamera();
+        }
+        lastPanPos = { x: e.clientX, y: e.clientY };
+      } else if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+
+        if (lastPinchDist > 0) {
+          const rect = boardViewport.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const oldScale = camera.scale;
+          const newScale = Math.max(camera.minScale, Math.min(camera.maxScale, oldScale * (dist / lastPinchDist)));
+
+          // ピンチ中心を基準にズーム＋移動
+          const wx = (lastPinchMid.x - cx - camera.x) / oldScale;
+          const wy = (lastPinchMid.y - cy - camera.y) / oldScale;
+          camera.scale = newScale;
+          camera.x = mid.x - cx - wx * newScale;
+          camera.y = mid.y - cy - wy * newScale;
+          applyCamera();
+        }
+        lastPinchDist = dist;
+        lastPinchMid = mid;
+      }
+    });
+
+    function onPointerEnd(e) {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+
+      if (activePointers.size === 0) {
+        if (!gestureWasPinch && !gestureMoved && downPos) {
+          const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+          if (dist < 12) {
+            handleBoardTap(e.clientX, e.clientY);
+          }
+        }
+        downPos = null;
+        lastPanPos = null;
+        lastPinchDist = 0;
+        lastPinchMid = null;
+      } else if (activePointers.size === 1) {
+        const remaining = Array.from(activePointers.values())[0];
+        lastPanPos = { x: remaining.x, y: remaining.y };
+      }
+    }
+    boardViewport.addEventListener('pointerup', onPointerEnd);
+    boardViewport.addEventListener('pointercancel', onPointerEnd);
+
+    // PC確認用マウスホイールズーム
+    boardViewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      camera.scale = Math.max(camera.minScale, Math.min(camera.maxScale, camera.scale * factor));
+      applyCamera();
+    }, { passive: false });
+
+    // =========================================================================
+    // 9. CPU思考・ヒント・手詰まり検知・ゲーム進行
+    // =========================================================================
+    function findAnyValidMoveForPlayer(player) {
+      const extCoords = getExtensionEmptyCoords(state.board);
+      const moves = [];
+      for (let i = 0; i < player.hand.length; i++) {
+        const card = player.hand[i];
+        for (const pos of extCoords) {
+          const eqs = findValidEquations(state.board, pos.x, pos.y, card.val);
+          if (eqs.length > 0) {
+            moves.push({ handIndex: i, card, x: pos.x, y: pos.y, eqInfo: eqs[0] });
+          }
+        }
+      }
+      return moves;
+    }
+
+    function scheduleCpuLoop(cpuPlayer) {
+      const speedRange = {
+        slow:   [4200, 6800],
+        normal: [2200, 4100],
+        fast:   [1150, 2250]
+      }[settings.cpuSpeed];
+
+      const scheduleNext = () => {
+        if (state.phase !== 'playing' || cpuPlayer.finishedOrder) return;
+        const delay = speedRange[0] + Math.random() * (speedRange[1] - speedRange[0]);
+        const handle = setTimeout(() => {
+          if (state.phase !== 'playing' || cpuPlayer.finishedOrder) return;
+          const moves = findAnyValidMoveForPlayer(cpuPlayer);
+          if (moves.length > 0) {
+            const pick = moves[Math.floor(Math.random() * moves.length)];
+            placeCard(cpuPlayer, pick.handIndex, pick.x, pick.y, pick.eqInfo);
+          }
+          scheduleNext();
+        }, delay);
+        state.cpuTimers.push(handle);
+      };
+      scheduleNext();
+    }
+
+    function clearAllTimers() {
+      clearInterval(state.timerHandle);
+      state.timerHandle = null;
+      state.cpuTimers.forEach((h) => clearTimeout(h));
+      state.cpuTimers = [];
+    }
+
+    function checkGameEnd() {
+      if (state.phase !== 'playing') return;
+
+      const me = state.players[0];
+      const activePlayers = state.players.filter((p) => !p.finishedOrder);
+
+      // 自分が上がった、または残り0人なら終了
+      if (me.finishedOrder || activePlayers.length === 0) {
+        finishGame(false);
+        return;
+      }
+
+      // 対戦でCPU全員が上がって自分だけ残った場合は続行（または手詰まりまでプレイ可能）
+      // 全未上がりプレイヤーの手詰まり判定
+      let anyMoveLeft = false;
+      for (const p of activePlayers) {
+        if (findAnyValidMoveForPlayer(p).length > 0) {
+          anyMoveLeft = true;
+          break;
+        }
+      }
+
+      if (!anyMoveLeft) {
+        finishGame(true);
+      }
+    }
+
+    function finishGame(isDeadlock) {
+      state.phase = 'ended';
+      clearAllTimers();
+      state.elapsedMs = Date.now() - state.startTime;
+
+      // 未上がりのプレイヤーを残枚数が少ない順に追加
+      const remaining = state.players
+        .filter((p) => !p.finishedOrder)
+        .sort((a, b) => a.hand.length - b.hand.length);
+      const finalOrder = [...state.rankings, ...remaining];
+
+      const me = state.players[0];
+      const myRank = finalOrder.findIndex((p) => p.id === me.id) + 1;
+
+      const titleEl = document.getElementById('result-title');
+      const subEl = document.getElementById('result-subtitle');
+
+      if (settings.playerCount === 1) {
+        if (me.hand.length === 0) {
+          titleEl.textContent = '🎉 48枚完全クリア！';
+          const prevBest = localStorage.getItem(BEST_TIME_KEY);
+          let bestMsg = `タイム: ${formatTime(state.elapsedMs)}`;
+          if (!prevBest || state.elapsedMs < Number(prevBest)) {
+            localStorage.setItem(BEST_TIME_KEY, String(state.elapsedMs));
+            bestMsg += '（自己ベスト更新！）';
+            updateBestTimeDisplay();
+          }
+          subEl.textContent = bestMsg;
+          SoundFX.play('win');
+        } else {
+          titleEl.textContent = '🧱 手詰まり終了';
+          subEl.textContent = `残り ${me.hand.length} 枚（配置 ${48 - me.hand.length}/48 枚・${formatTime(state.elapsedMs)}）`;
+        }
+      } else {
+        if (isDeadlock) {
+          titleEl.textContent = '🧱 全員手詰まり！';
+          subEl.textContent = `残り枚数判定であなたは ${myRank}位 でした（${formatTime(state.elapsedMs)}）`;
+        } else {
+          titleEl.textContent = myRank === 1 ? '🏆 1位 勝利！' : `🎉 ${myRank}位でゴール！`;
+          subEl.textContent = `タイム: ${formatTime(state.elapsedMs)}`;
+          if (myRank === 1) SoundFX.play('win');
+        }
+      }
+
+      const listEl = document.getElementById('ranking-list');
+      listEl.innerHTML = '';
+      finalOrder.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'ranking-item' + (p.isHuman ? ' me' : '');
+        const medal = ['🥇', '🥈', '🥉', '4位'][idx] || `${idx + 1}位`;
+        const detail = p.hand.length === 0
+          ? `上がり (${formatTime(p.finishTime || state.elapsedMs)})`
+          : `残り ${p.hand.length}枚`;
+        row.innerHTML = `<span>${medal} ${p.name}</span><span>${detail}</span>`;
+        listEl.appendChild(row);
+      });
+
+      setTimeout(() => {
+        document.getElementById('result-modal').classList.remove('hidden');
+      }, 450);
+    }
+
+    function startNewGame() {
+      clearAllTimers();
+      document.getElementById('title-screen').classList.add('hidden');
+      document.getElementById('result-modal').classList.add('hidden');
+
+      const deck = createShuffledDeck();
+      const centerCards = deck.slice(0, 4);
+      const restCards = deck.slice(4); // 48枚
+
+      state.phase = 'dealing';
+      state.board = new Map();
+      state.selectedCardId = null;
+      state.hint = null;
+      state.rankings = [];
+      state.lastPlacedKey = null;
+      state.usedSourceKeys = new Set();
+      layerFx.innerHTML = '';
+
+      // 場札2×2を裏向き配置
+      const initPos = [[0, 0], [1, 0], [0, 1], [1, 1]];
+      centerCards.forEach((card, i) => {
+        const [x, y] = initPos[i];
+        state.board.set(coordKey(x, y), {
+          ...card,
+          x,
+          y,
+          owner: null,
+          faceDown: true
+        });
+      });
+
+      // 残り48枚を均等配布
+      const count = settings.playerCount;
+      const perPlayer = Math.floor(restCards.length / count);
+      state.players = [];
+      for (let i = 0; i < count; i++) {
+        const hand = restCards.slice(i * perPlayer, (i + 1) * perPlayer);
+        sortHand(hand);
+        state.players.push({
+          id: i,
+          name: i === 0 ? 'あなた' : `CPU ${i}`,
+          isHuman: i === 0,
+          hand,
+          finishedOrder: null,
+          finishTime: null
+        });
+      }
+
+      timerDisplay.textContent = '00:00';
+      renderAll();
+      fitBoardToViewport();
+      showToast('場札4枚を同時にめくります…', 1100);
+
+      // 0.45秒後に同時フリップして開始
+      setTimeout(() => {
+        for (const c of state.board.values()) c.faceDown = false;
+        SoundFX.play('flip');
+        state.phase = 'playing';
+        state.startTime = Date.now();
+        renderAll();
+
+        state.timerHandle = setInterval(() => {
+          if (state.phase === 'playing') {
+            timerDisplay.textContent = formatTime(Date.now() - state.startTime);
+          }
+        }, 250);
+
+        for (let i = 1; i < state.players.length; i++) {
+          scheduleCpuLoop(state.players[i]);
+        }
+        checkGameEnd();
+      }, 450);
+    }
+
+    // =========================================================================
+    // 10. UIボタン・設定バインド
+    // =========================================================================
+    function bindSegmented(containerId, onChange) {
+      const container = document.getElementById(containerId);
+      container.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        container.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        onChange(btn.dataset.val);
+        SoundFX.play('select');
+      });
+    }
+
+    bindSegmented('opt-players', (v) => {
+      settings.playerCount = Number(v);
+      document.getElementById('cpu-speed-group').style.display = settings.playerCount === 1 ? 'none' : 'block';
+    });
+    bindSegmented('opt-speed', (v) => { settings.cpuSpeed = v; });
+    bindSegmented('opt-assist', (v) => {
+      settings.assist = (v === 'on');
+      syncAssistButton();
+    });
+
+    function syncAssistButton() {
+      const btn = document.getElementById('btn-toggle-assist');
+      if (settings.assist) {
+        btn.textContent = 'アシスト ON';
+        btn.classList.add('active-on');
+        btn.classList.remove('active-off');
+      } else {
+        btn.textContent = 'ガチモード';
+        btn.classList.remove('active-on');
+        btn.classList.add('active-off');
+      }
+    }
+
+    document.getElementById('btn-start-game').addEventListener('click', startNewGame);
+    document.getElementById('btn-result-replay').addEventListener('click', startNewGame);
+
+    document.getElementById('btn-menu').addEventListener('click', () => {
+      clearAllTimers();
+      state.phase = 'idle';
+      document.getElementById('title-screen').classList.remove('hidden');
+    });
+    document.getElementById('btn-result-menu').addEventListener('click', () => {
+      document.getElementById('result-modal').classList.add('hidden');
+      document.getElementById('title-screen').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-toggle-assist').addEventListener('click', () => {
+      settings.assist = !settings.assist;
+      syncAssistButton();
+      renderBoardSlots();
+      renderHand();
+      showToast(settings.assist ? 'アシストON：置けるマスが光ります' : 'ガチモード：自力で延長線を探そう！');
+    });
+
+    document.getElementById('btn-hint').addEventListener('click', () => {
+      if (state.phase !== 'playing') return;
+      const me = state.players[0];
+      const moves = findAnyValidMoveForPlayer(me);
+      if (moves.length === 0) {
+        showToast('現在あなたが出せる手札はありません');
+        return;
+      }
+      const m = moves[0];
+      state.selectedCardId = m.card.id;
+      state.hint = { cardId: m.card.id, x: m.x, y: m.y };
+      SoundFX.play('hint');
+      focusOnGrid(m.x, m.y);
+      renderHand();
+      renderBoardSlots();
+      showToast(`ヒント: ${m.card.suit}${rankLabel(m.card.val)} で「${m.eqInfo.eq}」`, 2600);
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      SoundFX.enabled = !SoundFX.enabled;
+      e.currentTarget.textContent = SoundFX.enabled ? '🔊' : '🔇';
+    });
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      camera.scale = Math.min(camera.maxScale, camera.scale * 1.2);
+      applyCamera();
+    });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      camera.scale = Math.max(camera.minScale, camera.scale * 0.83);
+      applyCamera();
+    });
+    document.getElementById('btn-zoom-fit').addEventListener('click', fitBoardToViewport);
+
+    // ルールモーダル
+    const rulesModal = document.getElementById('rules-modal');
+    document.getElementById('btn-open-rules').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+    document.getElementById('btn-rules-ingame').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+    document.getElementById('btn-close-rules').addEventListener('click', () => rulesModal.classList.add('hidden'));
+    document.getElementById('btn-close-rules-bottom').addEventListener('click', () => rulesModal.classList.add('hidden'));
+
+    // インストール案内モーダル
+    const installModal = document.getElementById('install-modal');
+    document.getElementById('btn-open-install').addEventListener('click', () => installModal.classList.remove('hidden'));
+    document.getElementById('btn-close-install').addEventListener('click', () => installModal.classList.add('hidden'));
+    document.getElementById('btn-close-install-bottom').addEventListener('click', () => installModal.classList.add('hidden'));
+    document.getElementById('btn-pwa-direct-install').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('btn-pwa-direct-install').style.display = 'none';
+    });
+
+    // 初期化
+    updateBestTimeDisplay();
+    syncAssistButton();
+    initPasscodeGate();
+  </script>
+</body>
+</html>
